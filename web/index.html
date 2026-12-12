@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultragrametry — photogrammetry workbench</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <div class="brand"><span class="mark"></span>ULTRA<span class="hl">GRAMETRY</span></div>
+    <span class="vtag">workbench</span>
+    <div class="grow"></div>
+    <div class="topstats" id="topstats"></div>
+    <button id="railBtn" class="iconbtn" title="image set and options">⌗ setup</button>
+    <button id="inspectBtn" class="iconbtn" title="summary and cameras">⊞ details</button>
+    <span class="link" id="serverstate"><i></i> connecting</span>
+    <div id="strip"><i></i></div>
+  </header>
+
+  <div id="body">
+
+    <aside id="rail">
+
+      <section class="panel">
+        <h2>Upload images <span class="count" id="upcount">0</span></h2>
+        <div class="drop" id="drop" role="button" tabindex="0" title="Choose photos to reconstruct">
+          <input type="file" id="files" accept="image/*" multiple hidden>
+          <div class="drop-in">
+            <span class="drop-icon">⇪</span>
+            <b>Drop photos here</b>
+            <small>or click to choose files</small>
+          </div>
+        </div>
+        <div class="uplist" id="uplist" hidden></div>
+        <label class="field" id="upnameField" hidden><span>Name</span>
+          <input id="upname" type="text" maxlength="40" placeholder="my scene"></label>
+        <div class="upbar" id="upbar" hidden><i id="upfill"></i></div>
+        <div class="upmeta" id="upmeta">photos stay in this browser until you start a reconstruction</div>
+        <button id="upclear" class="ghost" hidden>Clear selection</button>
+      </section>
+
+      <section class="panel" id="hintpanel">
+        <h2>Object hints <span class="count" id="hintcount">0</span></h2>
+        <div class="hintline">mark the same object in two or more photos to help place the cameras</div>
+        <div class="btnrow">
+          <button id="hintopen" class="ghost">Mark objects</button>
+          <button id="hintclear" class="ghost" hidden>Clear</button>
+        </div>
+        <div class="hintlist" id="hintlist"></div>
+      </section>
+
+      <section class="panel">
+        <h2>New reconstruction</h2>
+        <label class="field"><span>Image set</span><select id="dataset"></select></label>
+        <div class="hintline" id="dsmeta">no image sets found</div>
+        <div class="fieldlabel">Quality</div>
+        <div class="presets" id="presets"></div>
+        <details class="adv">
+          <summary>Options</summary>
+          <div class="two">
+            <label class="field"><span>Threads</span>
+              <input id="threads" type="number" min="1" max="64" step="1" placeholder="auto"></label>
+            <label class="field"><span>Max images</span>
+              <input id="maximages" type="number" min="1" step="1" placeholder="all"></label>
+          </div>
+          <div class="two">
+            <label class="field"><span>ArUco size (m)</span>
+              <input id="markersize" type="number" min="0" step="0.001" placeholder="off"></label>
+            <label class="field"><span>ArUco dictionary</span>
+              <!-- keep these options in sync with DICTS in ug/aruco.py -->
+              <select id="markerdict">
+                <option value="DICT_4X4_50" selected>4x4, 50 ids</option>
+                <option value="DICT_4X4_100">4x4, 100 ids</option>
+                <option value="DICT_4X4_250">4x4, 250 ids</option>
+                <option value="DICT_5X5_50">5x5, 50 ids</option>
+                <option value="DICT_5X5_100">5x5, 100 ids</option>
+                <option value="DICT_6X6_50">6x6, 50 ids</option>
+                <option value="DICT_6X6_100">6x6, 100 ids</option>
+              </select></label>
+          </div>
+          <div class="hintline">marker side in metres; empty means no markers</div>
+          <label class="check"><input type="checkbox" id="opt-stereo"> stereo photos (_L / _R)</label>
+          <label class="field"><span>Stereo camera distance (m)</span>
+            <input id="stereodist" type="number" min="0" step="0.001" placeholder="off"></label>
+          <div class="hintline">one _L and one _R image per pair; names like photo_L.jpg</div>
+          <label class="check"><input type="checkbox" id="opt-dense" checked> dense cloud (MVS)</label>
+          <label class="check"><input type="checkbox" id="opt-ortho" checked> orthophoto and DSM</label>
+          <label class="check"><input type="checkbox" id="opt-dfm" checked> depth from motion</label>
+          <label class="check"><input type="checkbox" id="opt-eval" checked> ground truth check</label>
+        </details>
+        <div class="btnrow">
+          <button id="run" class="primary">Run reconstruction</button>
+          <button id="stop" class="stopbtn" hidden>Stop</button>
+        </div>
+        <div class="hintline" id="runhint"></div>
+      </section>
+
+      <section class="panel" id="livepanel">
+        <h2>Live camera <span class="count" id="livecount">0</span></h2>
+        <video id="livevideo" autoplay playsinline muted></video>
+        <div class="btnrow">
+          <button id="livestart" class="primary">Start camera</button>
+          <button id="livecapture" class="ghost" disabled>Capture now</button>
+          <button id="livestop" class="stopbtn" hidden>Stop</button>
+        </div>
+        <label class="check"><input type="checkbox" id="liveauto" checked> capture 4 frames per second</label>
+        <div class="hintline" id="livestatus">every frame stays on this computer; the camera pose and the model grow while you move</div>
+      </section>
+
+      <section class="panel">
+        <h2>Results <span class="count" id="runcount">0</span></h2>
+        <div class="runs" id="runs"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Products</h2>
+        <div class="products" id="products"></div>
+      </section>
+
+      <footer class="railfoot">local only · no uploads · stdlib server</footer>
+    </aside>
+
+    <main>
+      <nav class="tabs">
+        <button data-tab="model" class="on">3D model</button>
+        <button data-tab="ortho">Orthophoto</button>
+        <button data-tab="elev">Elevation</button>
+        <button data-tab="images">Images</button>
+        <button data-tab="export">Export</button>
+        <button data-tab="report">Report</button>
+      </nav>
+
+      <section class="tab on" id="tab-model">
+        <canvas id="gl"></canvas>
+        <div class="viewtools" id="viewtools">
+          <div class="seg" id="cloudsel">
+            <button data-kind="dense" class="on">Dense</button>
+            <button data-kind="sparse">Sparse</button>
+          </div>
+          <label class="tool">size <input id="psize" type="range" min="0.2" max="3" step="0.05" value="0.7"></label>
+          <label class="tool"><input type="checkbox" id="showcam" checked> cameras</label>
+          <label class="tool"><input type="checkbox" id="showgrid" checked> grid</label>
+          <label class="tool"><input type="checkbox" id="showaxes" checked> axes</label>
+          <div class="grow"></div>
+          <div class="seg" id="viewsel">
+            <button data-view="fit">Fit</button>
+            <button data-view="top">Top</button>
+            <button data-view="front">Front</button>
+            <button data-view="side">Side</button>
+          </div>
+        </div>
+        <div class="hud" id="hud"></div>
+        <div class="overlay" id="overlay">no reconstruction yet</div>
+        <div class="hint">drag orbit · shift+drag pan · wheel zoom · double click fit · 1-5 tabs</div>
+      </section>
+
+      <section class="tab" id="tab-ortho">
+        <div class="pane-grid">
+          <figure class="pane zoomable">
+            <img id="img-ortho" alt="orthophoto">
+            <figcaption><span>true orthophoto</span>
+              <span class="pane-tools"><span class="zoomval">100%</span>
+                <button class="pane-btn expand" title="show alone">⤢</button></span>
+            </figcaption>
+          </figure>
+          <figure class="pane zoomable">
+            <img id="img-hill" alt="hillshade">
+            <figcaption><span>hillshade</span>
+              <span class="pane-tools"><span class="zoomval">100%</span>
+                <button class="pane-btn expand" title="show alone">⤢</button></span>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="infobar" id="orthoinfo"></div>
+      </section>
+
+      <section class="tab" id="tab-elev">
+        <div class="pane-grid">
+          <figure class="pane zoomable">
+            <img id="img-dsm" alt="DSM">
+            <figcaption><span>digital surface model</span>
+              <span class="pane-tools"><span class="zoomval">100%</span>
+                <button class="pane-btn expand" title="show alone">⤢</button></span>
+            </figcaption>
+          </figure>
+          <figure class="pane zoomable">
+            <img id="img-conf" alt="coverage">
+            <figcaption><span>orthophoto coverage</span>
+              <span class="pane-tools"><span class="zoomval">100%</span>
+                <button class="pane-btn expand" title="show alone">⤢</button></span>
+            </figcaption>
+          </figure>
+        </div>
+        <div class="infobar" id="dsminfo"></div>
+      </section>
+
+      <section class="tab scroll" id="tab-images">
+        <div class="gallery" id="gallery"></div>
+      </section>
+
+      <section class="tab" id="tab-export">
+        <div class="exportgrid">
+          <div class="exportside">
+            <div class="card">
+              <h3>Mesh and clean</h3>
+              <div class="fieldlabel">Mesh type</div>
+              <div class="meshtype" id="meshtype">
+                <button type="button" data-mode="solid" class="on">
+                  <b>Solid</b><small>closed volume, watertight, ready to print</small></button>
+                <button type="button" data-mode="wall">
+                  <b>Wall</b><small>open surface, triangles to the nearest points</small></button>
+              </div>
+              <div class="fieldlabel">Detail</div>
+              <div class="seg small" id="meshlod">
+                <button type="button" data-lod="draft">Draft</button>
+                <button type="button" data-lod="standard" class="on">Standard</button>
+                <button type="button" data-lod="fine">Fine</button>
+              </div>
+              <label class="tool row">Smooth
+                <input id="meshsmooth" type="range" min="0" max="6" step="1" value="2">
+                <b id="meshsmoothv">2</b></label>
+              <label class="check"><input type="checkbox" id="meshlargest" checked>
+                remove small specks, keep all large parts</label>
+              <div class="btnrow"><button id="meshbuild" class="primary">Build mesh</button></div>
+              <div class="meshbar" id="meshbar" hidden><i id="meshfill"></i></div>
+              <div class="hintline" id="meshhint">choose a result, then build the mesh</div>
+            </div>
+            <div class="card">
+              <h3>Export</h3>
+              <div class="exports" id="exportfiles"><div class="empty">no mesh yet</div></div>
+            </div>
+          </div>
+          <div class="exportview">
+            <canvas id="meshgl"></canvas>
+            <div class="hud" id="meshhud"></div>
+            <div class="overlay" id="meshoverlay">no mesh yet</div>
+            <div class="hint">drag orbit · wheel zoom · double click fit</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab scroll" id="tab-report">
+        <div class="report" id="report"></div>
+      </section>
+    </main>
+
+    <aside id="inspector">
+      <section class="panel">
+        <h2>Summary</h2>
+        <div class="metrics" id="metrics"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Pipeline</h2>
+        <ol class="stages" id="stages"></ol>
+      </section>
+
+      <section class="panel grow-panel">
+        <h2>Camera poses <span class="count" id="camcount">0</span></h2>
+        <div class="tablewrap"><table class="tbl" id="camtable"></table></div>
+      </section>
+
+      <section class="panel">
+        <h2>Console</h2>
+        <pre class="log" id="log"></pre>
+      </section>
+    </aside>
+  </div>
+
+  <footer id="statusbar">
+    <span id="pill" class="pill idle">idle</span>
+    <div class="bar"><div id="fill"></div></div>
+    <span class="msg" id="msg">ready</span>
+    <span class="clock" id="clock"></span>
+  </footer>
+</div>
+
+<div class="hintmodal" id="hintmodal">
+  <div class="hintcard">
+    <header>
+      <b>Mark objects</b>
+      <button id="hintclose" class="hintx" title="close">×</button>
+    </header>
+    <div class="hintbody">
+      <div class="hintcanvaswrap" id="hintwrap">
+        <canvas id="hintcanvas"></canvas>
+      </div>
+      <aside class="hintside">
+        <label class="field"><span>Object name</span>
+          <input id="hintname" type="text" maxlength="40" list="hintnames" placeholder="front door">
+          <datalist id="hintnames"></datalist></label>
+        <div class="hintline" id="hintimage">no image</div>
+        <div class="btnrow">
+          <button id="hintprev" class="ghost">‹ prev</button>
+          <button id="hintnext" class="ghost">next ›</button>
+        </div>
+        <button id="hintadd" class="primary" disabled>Save box</button>
+        <div class="hintline" id="hintstatus">drag a box, type a name, then press Enter</div>
+        <div class="hintobjects" id="hintobjects"></div>
+      </aside>
+    </div>
+    <footer>
+      <span class="hintline">one name = one object · one box per name per photo · use a new name for another box</span>
+      <button id="hintdone" class="primary">Done</button>
+    </footer>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <button class="lb-nav prev" id="lbPrev" title="previous image">‹</button>
+  <img id="lightbox-img" alt="">
+  <div class="lightbox-cap" id="lightbox-cap"></div>
+  <button class="lb-nav next" id="lbNext" title="next image">›</button>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
